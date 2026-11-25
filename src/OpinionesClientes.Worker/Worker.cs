@@ -5,26 +5,33 @@ namespace OpinionesClientes.Worker;
 
 public class OpcionesWorker
 {
-    /// <summary>Cada cuántos minutos repetir la extracción. 0 = ejecutar una sola vez y terminar.</summary>
+    /// <summary>Cada cuántos minutos repetir el proceso. 0 = ejecutar una sola vez y terminar.</summary>
     public int IntervaloMinutos { get; set; } = 0;
     public string CarpetaLogs { get; set; } = "logs";
+    /// <summary>Etapa E: extraer de CSV, BD y API hacia staging.</summary>
+    public bool EjecutarExtraccion { get; set; } = true;
+    /// <summary>Etapas T y L de las dimensiones: transformar y cargar en el DataWarehouse.</summary>
+    public bool EjecutarCargaDimensiones { get; set; } = true;
 }
 
 /// <summary>
-/// Servicio en segundo plano que lanza la extracción al iniciar
-/// y, si se configura un intervalo, la repite periódicamente.
+/// Servicio en segundo plano que ejecuta el proceso ETL:
+/// 1) extracción hacia staging, 2) carga de las dimensiones del DataWarehouse.
+/// Cada etapa se puede activar o desactivar en appsettings.json.
 /// </summary>
 public class Worker : BackgroundService
 {
-    private readonly ServicioExtraccion _servicio;
+    private readonly ServicioExtraccion _extraccion;
+    private readonly ServicioCargaDimensiones _dimensiones;
     private readonly OpcionesWorker _opciones;
     private readonly IHostApplicationLifetime _ciclo;
     private readonly ILogger<Worker> _logger;
 
-    public Worker(ServicioExtraccion servicio, IOptions<OpcionesWorker> opciones,
+    public Worker(ServicioExtraccion extraccion, ServicioCargaDimensiones dimensiones, IOptions<OpcionesWorker> opciones,
                   IHostApplicationLifetime ciclo, ILogger<Worker> logger)
     {
-        _servicio = servicio;
+        _extraccion = extraccion;
+        _dimensiones = dimensiones;
         _opciones = opciones.Value;
         _ciclo = ciclo;
         _logger = logger;
@@ -36,7 +43,11 @@ public class Worker : BackgroundService
         {
             try
             {
-                await _servicio.EjecutarAsync(stoppingToken);
+                if (_opciones.EjecutarExtraccion)
+                    await _extraccion.EjecutarAsync(stoppingToken);
+
+                if (_opciones.EjecutarCargaDimensiones)
+                    await _dimensiones.EjecutarAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -44,12 +55,12 @@ public class Worker : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogCritical(ex, "La extracción terminó con un error inesperado");
+                _logger.LogCritical(ex, "El proceso ETL terminó con un error inesperado");
             }
 
             if (_opciones.IntervaloMinutos <= 0) break;
 
-            _logger.LogInformation("Próxima extracción en {Minutos} minutos", _opciones.IntervaloMinutos);
+            _logger.LogInformation("Próxima ejecución en {Minutos} minutos", _opciones.IntervaloMinutos);
             await Task.Delay(TimeSpan.FromMinutes(_opciones.IntervaloMinutos), stoppingToken);
         }
         while (!stoppingToken.IsCancellationRequested);

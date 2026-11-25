@@ -9,6 +9,7 @@ public static class DependencyInjection
     public static IServiceCollection AddAplicacion(this IServiceCollection servicios)
     {
         servicios.AddSingleton<ServicioExtraccion>();
+        servicios.AddSingleton<ServicioCargaDimensiones>();
         return servicios;
     }
 }

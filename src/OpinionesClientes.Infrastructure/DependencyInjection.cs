@@ -2,6 +2,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using OpinionesClientes.Application.Interfaces;
+using OpinionesClientes.Infrastructure.Carga;
+using OpinionesClientes.Infrastructure.Carga.Cargadores;
 using OpinionesClientes.Infrastructure.Configuracion;
 using OpinionesClientes.Infrastructure.Extractores;
 using OpinionesClientes.Infrastructure.Staging;
@@ -52,6 +54,17 @@ public static class DependencyInjection
 
         if (staging.GuardarEnBaseDatos)
             servicios.AddSingleton<IStagingRepository, SqlStagingRepository>();
+
+        // --- Carga de dimensiones del DataWarehouse ---
+        servicios.Configure<OpcionesCarga>(configuracion.GetSection(OpcionesCarga.Seccion));
+        servicios.AddSingleton<LectorStaging>();
+        servicios.AddSingleton<LectorCatalogosCsv>();
+        servicios.AddSingleton<EscritorDimension>();
+        servicios.AddSingleton<ICargadorDimension, CargadorDimCliente>();
+        servicios.AddSingleton<ICargadorDimension, CargadorDimProducto>();
+        servicios.AddSingleton<ICargadorDimension, CargadorDimFecha>();
+        servicios.AddSingleton<ICargadorDimension, CargadorDimFuente>();
+        servicios.AddSingleton<ICargadorDimension, CargadorDimSentimiento>();
 
         return servicios;
     }

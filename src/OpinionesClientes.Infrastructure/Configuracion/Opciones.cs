@@ -47,3 +47,12 @@ public class OpcionesStaging
     public string Tabla { get; set; } = "stg.Opiniones";
     public int TamanoLote { get; set; } = 5000;
 }
+
+public class OpcionesCarga
+{
+    public const string Seccion = "Carga";
+    public string NombreConexion { get; set; } = "OpinionesDW";
+    public string CarpetaCsv { get; set; } = "../../data/csv";
+    public string ArchivoClientes { get; set; } = "clients.csv";
+    public string ArchivoProductos { get; set; } = "products.csv";
+}
