@@ -12,26 +12,30 @@ public class OpcionesWorker
     public bool EjecutarExtraccion { get; set; } = true;
     /// <summary>Etapas T y L de las dimensiones: transformar y cargar en el DataWarehouse.</summary>
     public bool EjecutarCargaDimensiones { get; set; } = true;
+    /// <summary>Etapas T y L de los hechos: cargar Fact_Opinion (necesita las dimensiones ya cargadas).</summary>
+    public bool EjecutarCargaHechos { get; set; } = true;
 }
 
 /// <summary>
 /// Servicio en segundo plano que ejecuta el proceso ETL:
-/// 1) extracción hacia staging, 2) carga de las dimensiones del DataWarehouse.
+/// 1) extracción hacia staging, 2) carga de las dimensiones, 3) carga de los hechos del DataWarehouse.
 /// Cada etapa se puede activar o desactivar en appsettings.json.
 /// </summary>
 public class Worker : BackgroundService
 {
     private readonly ServicioExtraccion _extraccion;
     private readonly ServicioCargaDimensiones _dimensiones;
+    private readonly ServicioCargaHechos _hechos;
     private readonly OpcionesWorker _opciones;
     private readonly IHostApplicationLifetime _ciclo;
     private readonly ILogger<Worker> _logger;
 
-    public Worker(ServicioExtraccion extraccion, ServicioCargaDimensiones dimensiones, IOptions<OpcionesWorker> opciones,
+    public Worker(ServicioExtraccion extraccion, ServicioCargaDimensiones dimensiones, ServicioCargaHechos hechos, IOptions<OpcionesWorker> opciones,
                   IHostApplicationLifetime ciclo, ILogger<Worker> logger)
     {
         _extraccion = extraccion;
         _dimensiones = dimensiones;
+        _hechos = hechos;
         _opciones = opciones.Value;
         _ciclo = ciclo;
         _logger = logger;
@@ -46,8 +50,21 @@ public class Worker : BackgroundService
                 if (_opciones.EjecutarExtraccion)
                     await _extraccion.EjecutarAsync(stoppingToken);
 
+                var dimensionesCorrectas = true;
                 if (_opciones.EjecutarCargaDimensiones)
-                    await _dimensiones.EjecutarAsync(stoppingToken);
+                {
+                    var resultados = await _dimensiones.EjecutarAsync(stoppingToken);
+                    dimensionesCorrectas = resultados.All(r => r.Exitoso);
+                }
+
+                // Los hechos dependen de las dimensiones: si alguna falló, no se cargan
+                if (_opciones.EjecutarCargaHechos)
+                {
+                    if (dimensionesCorrectas)
+                        await _hechos.EjecutarAsync(stoppingToken);
+                    else
+                        _logger.LogWarning("Carga de hechos omitida: una o más dimensiones fallaron");
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
