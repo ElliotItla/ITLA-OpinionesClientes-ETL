@@ -66,6 +66,11 @@ public static class DependencyInjection
         servicios.AddSingleton<ICargadorDimension, CargadorDimFuente>();
         servicios.AddSingleton<ICargadorDimension, CargadorDimSentimiento>();
 
+        // --- Carga de hechos del DataWarehouse ---
+        servicios.AddSingleton<LectorDimensiones>();
+        servicios.AddSingleton<EscritorHechos>();
+        servicios.AddSingleton<ICargadorHechos, CargadorFactOpinion>();
+
         return servicios;
     }
 }

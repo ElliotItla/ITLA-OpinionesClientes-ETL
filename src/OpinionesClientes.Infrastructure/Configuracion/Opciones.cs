@@ -55,4 +55,9 @@ public class OpcionesCarga
     public string CarpetaCsv { get; set; } = "../../data/csv";
     public string ArchivoClientes { get; set; } = "clients.csv";
     public string ArchivoProductos { get; set; } = "products.csv";
+    /// <summary>
+    /// false (recomendado) = carga incremental: solo inserta las opiniones que aún no están en Fact_Opinion.
+    /// true = vacía Fact_Opinion antes de cargar (recarga completa).
+    /// </summary>
+    public bool LimpiarHechosAntesDeCargar { get; set; } = false;
 }
